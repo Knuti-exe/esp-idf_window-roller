@@ -124,11 +124,19 @@ esp_err_t mqtt_start(esp_mqtt_topic_t *_topics, int size, char *ca_crt_start)
         },
         .credentials = {
             .username = SECRET_USERNAME,
-            .authentication.password = SECRET_PASSWORD
+            .authentication.password = SECRET_PASSWORD,
+            .client_id = "window_roller"
         },
         .network.reconnect_timeout_ms = 1000,
         .session.protocol_ver = MQTT_PROTOCOL_V_3_1_1,
-         
+        .session.last_will = {
+            .msg = "LWT: Client is not responding",
+            .msg_len = strlen("LWT: Client is not responding"),
+            .qos = 1,
+            .retain = 0,
+            .topic = "smart_home/window_roller/logs",
+        },
+        .session.keepalive = 30,
     };
 
     mqtt_client = esp_mqtt_client_init(&mqtt_cfg);

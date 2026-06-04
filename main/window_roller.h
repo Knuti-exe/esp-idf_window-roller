@@ -116,6 +116,7 @@ const char *topic_battery_pub = "smart_home/window_roller/plants/battery";      
 const char *topic_set_motor_sub = "smart_home/window_roller/set_motor";         // Roller position override ("up", "half", "down")
 const char *topic_ram_log_sub = "smart_home/window_roller/ram_logging";         // Switch for RAM stats - turned on by default
 const char *topic_steps_pub = "smart_home/window_roller/steps";                 // Motor steps (shared once every 20 sec)
+const char *topic_ram_log_pub = "smart_home/window_roller/ram_logs";            // Topic where RAM stats will land
 const int ROLLER_UP = 0;
 const int ROLLER_HALF = 40000;
 const int ROLLER_DOWN = 86000;

@@ -235,7 +235,7 @@ void process_input(void *pvParameters)
     data->topic = NULL;
     for (;;)
     {
-        if (data->msg) free(data->msg);   // #TODO moze wywalic
+        if (data->msg) free(data->msg);
         if (data->topic) free(data->topic);
 
         data = mqtt_get(); // blocks code
@@ -487,10 +487,11 @@ void heap_stats(void *pvParameters)
     size_t largest_block;
 
     char log_msg[50];
-    
+    LogsMsg_t payload;
+
     for (;;)
     {
-        if (xSemaphoreTake(blockUpdate, 200) == pdPASS)
+        if (xSemaphoreTake(blockUpdate, 0) == pdPASS)
         {
             memset(log_msg, 0, 50);
 
@@ -498,9 +499,12 @@ void heap_stats(void *pvParameters)
             min_free_ram = esp_get_minimum_free_heap_size();
             largest_block = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
 
-            snprintf(log_msg, 50, "Free RAM: %lub; %zub; %lub", free_ram, largest_block, min_free_ram);
+            snprintf(payload.msg, 50, "Free RAM: %lub; %zub; %lub", free_ram, largest_block, min_free_ram);
+            payload.msg_len = strlen(payload.msg);
 
-            queue_log(log_msg);
+            esp_err_t ret = mqtt_log(&payload, topic_ram_log_pub);
+
+            if (ret != ESP_OK) queue_log("Free RAM: Error while sending RAM stats.");
 
             xSemaphoreGive(blockUpdate);
         }  
