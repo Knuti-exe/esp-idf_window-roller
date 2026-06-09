@@ -33,7 +33,7 @@ void app_main(void)
     if (ret != ESP_OK) ESP_LOGE(tag, "mqtt_start() ERROR: %s", esp_err_to_name(ret));
     else ESP_LOGI(tag, "mqtt started successfuly!");
     
-    for (int i=0; i<2; i++)
+    for (int i=0; i<4; i++)
     {
         free((void *)topics[i].filter);
         topics[i].filter = NULL;

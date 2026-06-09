@@ -119,7 +119,7 @@ esp_err_t mqtt_start(esp_mqtt_topic_t *_topics, int size, char *ca_crt_start)
             .uri = "mqtts://192.168.0.100:8883",
         },
         .broker.verification = {
-            .certificate = strdup(ca_crt_start),
+            .certificate = ca_crt_start,
             .certificate_len = 0,
         },
         .credentials = {
@@ -127,7 +127,7 @@ esp_err_t mqtt_start(esp_mqtt_topic_t *_topics, int size, char *ca_crt_start)
             .authentication.password = SECRET_PASSWORD,
             .client_id = "window_roller"
         },
-        .network.reconnect_timeout_ms = 1000,
+        .network.reconnect_timeout_ms = 5000,
         .session.protocol_ver = MQTT_PROTOCOL_V_3_1_1,
         .session.last_will = {
             .msg = "LWT: Client is not responding",
