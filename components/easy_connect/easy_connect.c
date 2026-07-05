@@ -8,6 +8,7 @@ static wifi_config_t s_dpp_wifi_config = {};
 static EventGroupHandle_t s_dpp_event_group;
 uint8_t ssid[32];
 uint8_t passwd[64];
+char host_name[32] = {0}; 
 
 static esp_err_t write_nvs_conf(uint8_t *_ssid, uint8_t *_passwd);
 
@@ -93,13 +94,9 @@ static void event_handler_second(void *arg, esp_event_base_t event_base, int32_t
                 esp_wifi_connect();
                 break;
             case WIFI_EVENT_STA_DISCONNECTED:
-                if (s_retry_num < WIFI_MAX_RETRY_NUM) {
-                    esp_wifi_connect();
-                    s_retry_num++;
-                    ESP_LOGW(wifi_tag, "Disconnect event, retry to connect to the AP");
-                } else {
-                    xEventGroupSetBits(s_dpp_event_group, DPP_CONNECT_FAIL_BIT);
-                }
+                ESP_LOGW(wifi_tag, "Disconnect event, retry to connect to the AP");
+                esp_wifi_connect();
+
                 break;
             case WIFI_EVENT_STA_CONNECTED:
             ESP_LOGI(wifi_tag, "Successfully connected to the AP ssid : %s ", s_dpp_wifi_config.sta.ssid);
@@ -258,6 +255,10 @@ void wifi_init_sta()
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
 
+    esp_netif_t *netif_sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+
+    if (strlen(host_name) != 0) ESP_ERROR_CHECK(esp_netif_set_hostname(netif_sta, host_name));
+
     //                                  First try - check NVS for last WiFi credentials
 
     uint8_t *ssid = malloc(sizeof(uint8_t[32]));
@@ -366,12 +367,20 @@ void wifi_init_sta()
     }
 
     esp_supp_dpp_deinit();
-    ESP_ERROR_CHECK(esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler));
-    ESP_ERROR_CHECK(esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, &event_handler));
+    // ESP_ERROR_CHECK(esp_event_handler_unregister(IP_EVENT, IP_EVENT_STA_GOT_IP, &event_handler));
+    // ESP_ERROR_CHECK(esp_event_handler_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, &event_handler));
     vEventGroupDelete(s_dpp_event_group);
     
     if (ssid) free(ssid);
     if (passwd) free(passwd);
     ssid = NULL;
     passwd = NULL;
+}
+
+void set_hostname(char *name)
+{
+    if (name != NULL)
+    {
+        snprintf(host_name, sizeof(host_name), "%s", name); 
+    }
 }

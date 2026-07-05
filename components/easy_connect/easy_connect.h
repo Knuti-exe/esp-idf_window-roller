@@ -70,3 +70,4 @@
 #define WIFI_NVS_FAIL_BIT          BIT3
 
 void wifi_init_sta();
+void set_hostname(char *name);

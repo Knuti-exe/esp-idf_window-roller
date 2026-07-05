@@ -10,6 +10,8 @@ void app_main(void)
         ret = nvs_flash_init();
     }
     ESP_ERROR_CHECK(ret);
+
+    set_hostname("ESP32C3-WindowRoller");
     
     wifi_init_sta();
 
@@ -126,6 +128,8 @@ void app_main(void)
 
     log_reset_reason();
 
+    xTaskCreate(blink, "Blinks every 10 sec", 4096, NULL, 24, NULL);
+
    
     /*
     TODO:
@@ -140,6 +144,7 @@ void app_main(void)
     [X] funcions docs
     [X] Secure OTA
     [ ] Stack stats
+    [ ] topic_steps_pub
    */
 
 }
@@ -220,10 +225,13 @@ void motor_timer_callback(void* arg)
 
 void log_timer_callback(void* arg)
 {   
-    char msg[50];
-    snprintf(msg, 50, "Motor steps: %ld", motor.steps);    
-    queue_log(msg, 0);
+    LogsMsg_t payload = {0};
+    
+    snprintf(payload.msg, 64, "Motor steps: %ld", motor.steps);    
+    payload.msg_len = strlen(payload.msg);
 
+    mqtt_log(&payload, topic_steps_pub);
+    
     ESP_LOGI(tag, "Motor steps: %ld", motor.steps);
 }
 
@@ -450,6 +458,8 @@ void send_ble_data(void *pvParameters)
     {
         if (xQueueReceive(queue, &data, portMAX_DELAY) == pdPASS)
         {
+
+
             snprintf(mqtt_data[0].msg, 5, "%u%%", data.hum1);  // "XXX%" => 4 chars + '\0'
             mqtt_data[0].msg_len = 5;
 
@@ -458,25 +468,18 @@ void send_ble_data(void *pvParameters)
             
             snprintf(mqtt_data[2].msg, 9, "%u mV", (unsigned int)data.bat);  // "XXXXX mV" => max 8 chars + '\0'
             mqtt_data[2].msg_len = 8;  // we dont want last char, which will be random trash
-            
-            for (int i=0; i<3; i++)
+
+            ret = mqtt_pub(&mqtt_data[2]);
+            memset(mqtt_data[2].msg, 0, 5);
+
+            if (data.brownout == false)
             {
-                ret = mqtt_pub(&mqtt_data[i]);
-
-                ESP_LOGI(tag, "Payload %d sent status: %s", i, esp_err_to_name(ret));
-
-                memset(mqtt_data[i].msg, 0, 5);
+                for (int i=0; i<2; i++)
+                {
+                    ret = mqtt_pub(&mqtt_data[i]);
+                    memset(mqtt_data[i].msg, 0, 5);
+                }
             }
-
-            if (data.brownout == true)
-            {
-                LogsMsg_t msg = {0};
-                snprintf(msg.msg, 64, "SENSOR: BROWNOUT DETECTED!");
-                msg.msg_len = strlen(msg.msg);
-
-                xQueueSend(logs_queue, &msg, 0);
-            }
-            
         }
     }
 }
@@ -593,4 +596,18 @@ void log_reset_reason()
     queue_log(msg, 2);
 
     free(code);
+}
+
+void blink(void *pvParameters)
+{
+    for (;;)
+    {
+        gpio_set_level(GPIO_8, 0);
+
+        vTaskDelay(pdMS_TO_TICKS(300));
+
+        gpio_set_level(GPIO_8, 1);
+
+        vTaskDelay(pdMS_TO_TICKS(10000));
+    }
 }

@@ -45,11 +45,6 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 
             if (ret == -1) ESP_LOGE(tag, "Error - multiple subscriptions");
 
-            for (int i=0; i<topics_size; i++)
-            {
-                free((void *)topics[i].filter);
-            }
-
             break;
         case MQTT_EVENT_DISCONNECTED:
             ESP_LOGW(tag, "Mqtt disconnected.");
@@ -165,13 +160,9 @@ esp_err_t mqtt_start(esp_mqtt_topic_t *_topics, int size, char *ca_crt_start)
     topics_size = size;
 
     for (int i=0; i<size; i++) {
-        // char *pTopic = malloc(sizeof(_topics[i]));
-        // sprintf(pTopic, _topics[i].filter);
-        // topics[i].filter = pTopic;
-
         topics[i].filter = strdup(_topics[i].filter);
 
-        topics[i].qos = _topics[i].qos;        
+        topics[i].qos = _topics[i].qos;
     }
 
     return ESP_OK;

@@ -22,8 +22,9 @@
 #define GPIO_2  6
 #define GPIO_3  7
 #define GPIO_4  10
+#define GPIO_8 8
 #define GPIO_OUTPUT_PIN_SEL  ((1ULL<<GPIO_1) | (1ULL<<GPIO_2) | \
-                              (1ULL<<GPIO_3) | (1ULL<<GPIO_4))
+                              (1ULL<<GPIO_3) | (1ULL<<GPIO_4)) | (1ULL<<GPIO_8)
 #define DELAY 2
 #define QUEUE_LENGTH 20
 
@@ -103,6 +104,8 @@ void queue_log_fun(fun_args args);
  * @brief Sends last reset reason
  */
 void log_reset_reason();
+
+void blink(void *pvParameters);
 
 const char *tag = "WIN_ROLL";
 const gpio_num_t pins[4] = {GPIO_NUM_5, GPIO_NUM_6, GPIO_NUM_7, GPIO_NUM_10};
