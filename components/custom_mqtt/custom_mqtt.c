@@ -125,13 +125,14 @@ esp_err_t mqtt_start(esp_mqtt_topic_t *_topics, int size, char *ca_crt_start)
         .network.reconnect_timeout_ms = 5000,
         .session.protocol_ver = MQTT_PROTOCOL_V_3_1_1,
         .session.last_will = {
-            .msg = "LWT: Client is not responding",
-            .msg_len = strlen("LWT: Client is not responding"),
+            .msg = "LWT: Client is not responding\0",
+            .msg_len = strlen("LWT: Client is not responding\n"),
             .qos = 1,
             .retain = 0,
             .topic = "smart_home/window_roller/logs",
         },
         .session.keepalive = 30,
+        .task.stack_size = 10240,
     };
 
     mqtt_client = esp_mqtt_client_init(&mqtt_cfg);
