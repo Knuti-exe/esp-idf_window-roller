@@ -1,5 +1,4 @@
 #include "ota.h"
-#include "ble_listening.h"
 #include "custom_mqtt.h"
 
 esp_https_ota_config_t esp_ota_conf;
@@ -52,7 +51,6 @@ void https_ota_loop(void *pvParameters)
             log_msg.msg_len = strlen(log_msg.msg);
             xQueueSend(LogsQueue, &log_msg, 0); 
 
-            suspend_ble();
             https_ota_update();
         }
     }
@@ -187,7 +185,6 @@ void https_ota_update()
         vTaskDelay(pdMS_TO_TICKS(100));
     }
     xSemaphoreGive(blockUpdate);
-    resume_ble();
 
 }
 

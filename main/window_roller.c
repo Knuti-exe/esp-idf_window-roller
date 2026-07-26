@@ -19,7 +19,7 @@ void app_main(void)
     /************************************************************************ */
     extern const uint8_t ca_crt_start[] asm("_binary_ca_cert_pem_start");   // same certificate for MQTTS and HTTPS
 
-    esp_mqtt_topic_t topics[6];
+    esp_mqtt_topic_t topics[4];
 
     topics[0].filter = strdup(topic_motor_sub);
     topics[0].qos = 1;
@@ -29,10 +29,6 @@ void app_main(void)
     topics[2].qos = 1;
     topics[3].filter = strdup(topic_ram_log_sub);
     topics[3].qos = 1;
-    topics[4].filter = strdup(topic_soil_reset_id_sub);
-    topics[4].qos = 1;
-    topics[5].filter = strdup(topic_weather_reset_id_sub);
-    topics[5].qos = 1;
     
     ret = mqtt_start(topics, 4, (char *)&ca_crt_start);
 
@@ -95,19 +91,6 @@ void app_main(void)
     esp_timer_create(&timer_args, &motor_timer);
     esp_timer_create(&log_timer_args, &logs_timer);
 
-    
-    //                              BLE scanner configuration
-    /************************************************************************ */
-    plants_ble_queue = xQueueCreate(5, sizeof(ble_payload_t));
-    weather_ble_queue = xQueueCreate(5, sizeof(weather_payload_t));
-
-    init_ble_scanner(plants_ble_queue, weather_ble_queue);
-
-    xTaskCreate(send_ble_data, "BLE receiver", 4096, (void *)plants_ble_queue, 2, NULL);
-
-
-    xTaskCreate(send_weather_ble_data, "BLE receiver", 4096, (void *)weather_ble_queue, 2, NULL);
-
     //                              Version publish
     /************************************************************************ */
     payload_t data = {0};
@@ -138,9 +121,6 @@ void app_main(void)
     log_reset_reason();
 
     xTaskCreate(blink, "Blinks every 10 sec", 4096, NULL, 24, NULL);
-
-    soil_last_msg_id = 0xab;
-    weather_last_msg_id = 0xab;
 }
 
 
@@ -237,9 +217,6 @@ void process_input(void *pvParameters)
     data->topic = NULL;
     for (;;)
     {
-        if (data->msg) free(data->msg);
-        if (data->topic) free(data->topic);
-
         data = mqtt_get(); // blocks code
 
         ESP_LOGI(tag, "Got topic:msg - %.*s:%.*s", data->topic_len, data->topic, data->msg_len, data->msg);
@@ -313,14 +290,6 @@ void process_input(void *pvParameters)
             else continue;
             
             save_config();
-        }
-        else if (strcmp(data->topic, topic_soil_reset_id_sub) == 0)
-        {
-            soil_last_msg_id = (esp_random() % 255);
-        }
-        else if (strcmp(data->topic, topic_weather_reset_id_sub) == 0)
-        {
-            weather_last_msg_id = (esp_random() % 255);
         }
         free(data);
     }    
@@ -433,52 +402,6 @@ void send_logs(void *pvParameters)
             }
 
             payload.msg = NULL;
-        }
-    }
-}
-
-void send_ble_data(void *pvParameters)
-{
-    QueueHandle_t queue = (QueueHandle_t) pvParameters;
-    ble_payload_t data;
-    payload_t mqtt_data[3];
-    esp_err_t ret;
-
-    for (int i=0; i<3; i++)
-    {
-        mqtt_data[i].retain = 1;
-        mqtt_data[i].qos = 0;
-        mqtt_data[i].msg = malloc(5);
-        memset(mqtt_data[i].msg, 0, 5);
-    }
-    mqtt_data[0].topic = strdup(topic_plant1_pub);
-    mqtt_data[1].topic = strdup(topic_plant2_pub);
-    mqtt_data[2].topic = strdup(topic_battery_pub);
-
-    for (;;)
-    {
-        if (xQueueReceive(queue, &data, portMAX_DELAY) == pdPASS)
-        {
-            snprintf(mqtt_data[0].msg, 5, "%u%%", data.hum1);  // "XXX%" => 4 chars + '\0'
-            mqtt_data[0].msg_len = 5;
-
-            snprintf(mqtt_data[1].msg, 5, "%u%%", data.hum2);  // "XXX%" => 4 chars + '\0'
-            mqtt_data[1].msg_len = 5;
-            
-            snprintf(mqtt_data[2].msg, 9, "%u mV", (unsigned int)data.bat);  // "XXXXX mV" => max 8 chars + '\0'
-            mqtt_data[2].msg_len = 8;  // we dont want last char, which will be random trash
-
-            ret = mqtt_pub(&mqtt_data[2]);
-            memset(mqtt_data[2].msg, 0, 5);
-
-            if (data.brownout == false)
-            {
-                for (int i=0; i<2; i++)
-                {
-                    ret = mqtt_pub(&mqtt_data[i]);
-                    memset(mqtt_data[i].msg, 0, 5);
-                }
-            }
         }
     }
 }
@@ -606,51 +529,5 @@ void blink(void *pvParameters)
         gpio_set_level(GPIO_8, 1);
 
         vTaskDelay(pdMS_TO_TICKS(10000));
-    }
-}
-
-void send_weather_ble_data(void *pvParameters)
-{
-    QueueHandle_t queue = (QueueHandle_t) pvParameters;
-    weather_payload_t data;
-    payload_t mqtt_data[3];
-    esp_err_t ret;
-
-    for (int i=0; i<3; i++)
-    {
-        mqtt_data[i].retain = 1;
-        mqtt_data[i].qos = 0;
-        mqtt_data[i].msg = malloc(16);
-        memset(mqtt_data[i].msg, 0, 16);
-    }
-    mqtt_data[0].topic = strdup(topic_weather_temp_pub);
-    mqtt_data[1].topic = strdup(topic_weather_press_pub);
-    mqtt_data[2].topic = strdup(topic_weather_bat_pub);
-
-    for (;;)
-    {
-        if (xQueueReceive(queue, &data, portMAX_DELAY) == pdPASS)
-        {
-            snprintf(mqtt_data[0].msg, 16, "%.1f C", (float)data.temperature / 100.0f);
-            mqtt_data[0].msg_len = 16;
-
-            snprintf(mqtt_data[1].msg, 16, "%.1f hPa", ((float)data.pressure / 100.0f) + 23.5f);    // sea-level relative pressure
-            mqtt_data[1].msg_len = 16;
-            
-            snprintf(mqtt_data[2].msg, 16, "%u mV", (unsigned int)data.bat_volt);
-            mqtt_data[2].msg_len = 16;  // we dont want last char, which will be random trash
-
-            ret = mqtt_pub(&mqtt_data[2]);
-            memset(mqtt_data[2].msg, 0, 16);
-
-            if (data.brownout == false)
-            {
-                for (int i=0; i<2; i++)
-                {
-                    ret = mqtt_pub(&mqtt_data[i]);
-                    memset(mqtt_data[i].msg, 0, 16);
-                }
-            }
-        }
     }
 }
